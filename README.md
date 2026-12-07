@@ -1,8 +1,6 @@
 # StudySeek — 课程资料问答助手
 
-**线上展示站**：<https://studyseek-rqfpdmzl67m.qoder.zone>（含 40 秒操作录屏）
-**代码仓库**：<https://github.com/LiHengCao06/OceanBase-powercontext-2026/tree/2026-competition-qoder/qoder>
-
+**线上展示站**：<https://studyseek-rqfpdmzl67m.qoder.zone>
 上传课件 / 论文 / 笔记（`.txt` / `.md` / `.pdf` / `.docx`），用自然语言提问，返回相关片段与出处（文件名 + 页码），并记住你的检索历史。
 
 ## 技术组成
