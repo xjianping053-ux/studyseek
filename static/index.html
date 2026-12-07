@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StudySeek</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, "Segoe UI", sans-serif; background: #f5f5f5; color: #333; }
+header { background: linear-gradient(135deg, #667eea, #764ba2); color: #fff; padding: 20px; text-align: center; }
+header h1 { font-size: 24px; }
+header p { font-size: 14px; opacity: 0.85; margin-top: 4px; }
+.container { max-width: 800px; margin: 20px auto; padding: 0 16px; }
+.card { background: #fff; border-radius: 8px; padding: 20px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+.card h2 { font-size: 16px; margin-bottom: 12px; color: #444; }
+input[type="file"] { margin-bottom: 10px; }
+input[type="text"] { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; }
+button { background: #667eea; color: #fff; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-size: 14px; }
+button:hover { background: #5a6fd6; }
+button:disabled { background: #aaa; cursor: not-allowed; }
+.result-item { border-bottom: 1px solid #eee; padding: 12px 0; }
+.result-item:last-child { border-bottom: none; }
+.result-meta { font-size: 12px; color: #888; margin-bottom: 4px; }
+.result-snippet { font-size: 14px; line-height: 1.6; }
+.result-score { font-size: 12px; color: #667eea; float: right; }
+.doc-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #f0f0f0; }
+.doc-item:last-child { border-bottom: none; }
+.doc-name { font-size: 14px; flex: 1; }
+.doc-time { font-size: 12px; color: #999; margin: 0 12px; }
+.btn-delete { background: #e74c3c; padding: 6px 12px; font-size: 12px; }
+.btn-delete:hover { background: #c0392b; }
+.btn-view { background: #27ae60; padding: 6px 12px; font-size: 12px; margin-right: 6px; }
+.btn-view:hover { background: #219a52; }
+.modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 100; }
+.modal.show { display: block; }
+.modal-content { background: #fff; margin: 40px auto; padding: 24px; max-width: 700px; max-height: 80vh; overflow-y: auto; border-radius: 8px; position: relative; }
+.modal-close { position: sticky; top: 12px; float: right; font-size: 24px; cursor: pointer; color: #666; z-index: 10; background: #fff; padding: 0 4px; }
+.modal-close:hover { color: #333; }
+.modal-title { font-size: 18px; margin-bottom: 16px; padding-right: 30px; }
+.modal-body { font-size: 14px; line-height: 1.8; white-space: pre-wrap; word-break: break-all; }
+.memory-item { padding: 8px 0; border-bottom: 1px solid #f0f0f0; font-size: 14px; }
+.memory-item:last-child { border-bottom: none; }
+.memory-time { font-size: 12px; color: #999; }
+.empty { color: #999; font-size: 14px; text-align: center; padding: 20px; }
+.error { color: #e74c3c; font-size: 14px; margin-top: 8px; }
+.success { color: #27ae60; font-size: 14px; margin-top: 8px; }
+#stats-bar { text-align: center; font-size: 12px; color: #999; padding: 16px; }
+.loading { color: #667eea; font-size: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>StudySeek</h1>
+  <p>课程资料问答助手</p>
+</header>
+<div class="container">
+
+  <div class="card">
+    <h2>上传资料</h2>
+    <input type="file" id="file-input" accept=".txt,.md,.pdf,.docx">
+    <button id="upload-btn" onclick="doUpload()">上传</button>
+    <div id="upload-msg"></div>
+  </div>
+
+  <div class="card">
+    <h2>已上传资料</h2>
+    <div id="doc-list"><div class="empty">暂无上传资料</div></div>
+  </div>
+
+  <div class="card">
+    <h2>检索</h2>
+    <input type="text" id="query-input" placeholder="输入你的问题…">
+    <div style="margin-top:10px">
+      <button id="search-btn" onclick="doSearch()">搜索</button>
+    </div>
+    <div id="search-msg"></div>
+    <div id="results"></div>
+  </div>
+
+  <div class="card">
+    <h2>最近检索</h2>
+    <div id="memory-list"><div class="empty">暂无检索记录</div></div>
+  </div>
+
+  <div class="card">
+    <h2>常查关键词</h2>
+    <div id="weak-points-list"><div class="empty">暂无记录</div></div>
+  </div>
+
+  <div id="stats-bar">
+    <button onclick="loadStats()" style="font-size:12px;padding:6px 12px">数据自检</button>
+    <span id="stats-text"></span>
+    <span id="user-id-display" style="margin-left:12px;font-size:11px;color:#667eea"></span>
+  </div>
+
+</div>
+
+<div id="doc-modal" class="modal">
+  <div class="modal-content">
+    <span class="modal-close" onclick="closeModal()">&times;</span>
+    <div class="modal-title" id="modal-title"></div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<script>
+// 匿名用户 ID 管理
+function getAnonymousId() {
+  let id = localStorage.getItem('studyseek_user_id');
+  if (!id) {
+    id = crypto.randomUUID();
+    localStorage.setItem('studyseek_user_id', id);
+  }
+  return id;
+}
+
+function getScopeId() {
+  let scopeId = localStorage.getItem('studyseek_scope_id');
+  if (!scopeId) {
+    // 首次使用默认 scope
+    scopeId = "scp_5cgxzvs1ype89kp1w5vn8h7yan";
+    localStorage.setItem('studyseek_scope_id', scopeId);
+  }
+  return scopeId;
+}
+
+const USER_ID = getAnonymousId();
+let SCOPE_ID = getScopeId();
+
+// 初始化：尝试为用户创建独立 scope
+async function initUserScope() {
+  try {
+    const r = await fetch('/init-user?user_id=' + USER_ID);
+    const d = await r.json();
+    if (d.status === 'ok' && d.scope_id && d.scope_id.startsWith('scp_')) {
+      SCOPE_ID = d.scope_id;
+      localStorage.setItem('studyseek_scope_id', SCOPE_ID);
+    }
+  } catch (e) {}
+}
+
+async function doUpload() {
+  const input = document.getElementById('file-input');
+  const msg = document.getElementById('upload-msg');
+  const btn = document.getElementById('upload-btn');
+  if (!input.files.length) { msg.innerHTML = '<span class="error">请先选择文件</span>'; return; }
+  btn.disabled = true;
+  msg.innerHTML = '<span class="loading">上传中…</span>';
+  const fd = new FormData();
+  fd.append('file', input.files[0]);
+  try {
+    const r = await fetch('/upload?scope_id=' + SCOPE_ID, { method: 'POST', body: fd });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || '上传失败');
+    msg.innerHTML = '<span class="success">' + d.filename + '：共 ' + d.pages + ' 页，写入 ' + d.chunks + ' 个片段</span>';
+    input.value = '';
+    loadDocuments();
+    loadStats();
+  } catch (e) {
+    msg.innerHTML = '<span class="error">' + e.message + '</span>';
+  }
+  btn.disabled = false;
+}
+
+async function doSearch() {
+  const q = document.getElementById('query-input').value.trim();
+  const msg = document.getElementById('search-msg');
+  const results = document.getElementById('results');
+  const btn = document.getElementById('search-btn');
+  if (!q) { msg.innerHTML = '<span class="error">请输入问题</span>'; return; }
+  btn.disabled = true;
+  msg.innerHTML = '<span class="loading">检索中…</span>';
+  results.innerHTML = '';
+  try {
+    const r = await fetch('/search?q=' + encodeURIComponent(q) + '&scope_id=' + SCOPE_ID);
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || '检索失败');
+    msg.innerHTML = '';
+
+    // 显示使用的历史记忆
+    let memoryNotice = '';
+    if (d.used_memory && d.used_memory.length > 0) {
+      memoryNotice = '<div style="background:#f0f7ff;padding:10px;border-radius:6px;margin-bottom:12px;font-size:13px;color:#667eea">🧠 已结合你的历史检索：' + d.used_memory.join('、') + '</div>';
+    } else if (d.total > 0) {
+      memoryNotice = '<div style="background:#f9f9f9;padding:10px;border-radius:6px;margin-bottom:12px;font-size:13px;color:#999">本次未使用历史（无相关历史记录）</div>';
+    }
+
+    if (!d.results.length) {
+      results.innerHTML = memoryNotice + '<div class="empty">未找到相关内容，请尝试换关键词或先上传资料</div>';
+      btn.disabled = false;
+      loadMemory();
+      return;
+    }
+
+    let html = memoryNotice;
+    d.results.forEach(function(item) {
+      var historyBadge = item.from_history ? '<span style="background:#fff3cd;padding:2px 6px;border-radius:4px;font-size:11px;color:#856404;margin-left:8px">来自历史：' + item.from_history + '</span>' : '';
+      var scoreText = (typeof item.score === 'number') ? item.score.toFixed(2) : item.score;
+      var modeBadge = item.score_mode === 'fulltext' ? '<span style="color:#27ae60;font-size:11px;margin-left:6px">全文</span>' : '<span style="color:#999;font-size:11px;margin-left:6px">关键词</span>';
+      html += '<div class="result-item">'
+        + '<span class="result-score">相关度 ' + scoreText + '</span>' + modeBadge
+        + '<div class="result-meta">' + item.filename + ' · 第 ' + item.page_number + ' 页' + historyBadge + '</div>'
+        + '<div class="result-snippet">' + item.snippet + '</div>'
+        + '<div style="margin-top:8px"><button class="btn-view" onclick="viewDoc(' + item.document_id + ')">查看原文</button></div>'
+        + '</div>';
+    });
+    results.innerHTML = html;
+  } catch (e) {
+    msg.innerHTML = '<span class="error">' + e.message + '</span>';
+  }
+  btn.disabled = false;
+  loadMemory();
+}
+
+async function loadMemory() {
+  const el = document.getElementById('memory-list');
+  try {
+    const r = await fetch('/memory?scope_id=' + SCOPE_ID);
+    const d = await r.json();
+    if (!d.length) { el.innerHTML = '<div class="empty">暂无检索记录</div>'; return; }
+    let html = '';
+    d.forEach(function(m) {
+      var countText = m.count > 1 ? ' <span style="color:#667eea;font-size:12px">(×' + m.count + ')</span>' : '';
+      var timeText = m.time ? ' <span class="memory-time">' + m.time + '</span>' : '';
+      html += '<div class="memory-item">'
+        + '<div>' + m.text + countText + timeText + '</div>'
+        + '</div>';
+    });
+    el.innerHTML = html;
+  } catch (e) {
+    el.innerHTML = '<div class="empty">无法加载检索记录</div>';
+  }
+}
+
+async function loadWeakPoints() {
+  const el = document.getElementById('weak-points-list');
+  try {
+    const r = await fetch('/weak-points?scope_id=' + SCOPE_ID);
+    const d = await r.json();
+    if (!d.length) { el.innerHTML = '<div class="empty">暂无记录</div>'; return; }
+    let html = '';
+    d.forEach(function(p) {
+      html += '<div class="memory-item"><div>' + p + '</div></div>';
+    });
+    el.innerHTML = html;
+  } catch (e) {
+    el.innerHTML = '<div class="empty">加载失败</div>';
+  }
+}
+
+async function loadDocuments() {
+  const el = document.getElementById('doc-list');
+  try {
+    const r = await fetch('/documents?scope_id=' + SCOPE_ID);
+    const d = await r.json();
+    if (!d.length) { el.innerHTML = '<div class="empty">暂无上传资料</div>'; return; }
+    let html = '';
+    d.forEach(function(doc) {
+      html += '<div class="doc-item">'
+        + '<span class="doc-name">' + doc.filename + '</span>'
+        + '<span class="doc-time">' + (doc.uploaded_at || '').replace('T', ' ').substring(0, 19) + '</span>'
+        + '<button class="btn-delete" onclick="deleteDoc(' + doc.id + ')">删除</button>'
+        + '</div>';
+    });
+    el.innerHTML = html;
+  } catch (e) {
+    el.innerHTML = '<div class="empty">加载失败</div>';
+  }
+}
+
+async function deleteDoc(id) {
+  if (!confirm('确定删除这份资料？')) return;
+  try {
+    const r = await fetch('/documents/' + id + '?scope_id=' + SCOPE_ID, { method: 'DELETE' });
+    if (!r.ok) throw new Error('删除失败');
+    loadDocuments();
+    loadStats();
+  } catch (e) {
+    alert(e.message);
+  }
+}
+
+async function loadStats() {
+  const el = document.getElementById('stats-text');
+  try {
+    const r = await fetch('/stats?scope_id=' + SCOPE_ID);
+    const d = await r.json();
+    el.textContent = 'documents 表 ' + d.documents + ' 条，chunks 表 ' + d.chunks + ' 条';
+  } catch (e) {
+    el.textContent = '获取失败';
+  }
+}
+
+function viewDoc(docId) {
+  fetch('/documents/' + docId + '/content')
+    .then(function(res) { return res.json(); })
+    .then(function(d) {
+      document.getElementById('modal-title').innerText = d.filename;
+      document.getElementById('modal-body').innerText = d.full_text;
+      document.getElementById('doc-modal').classList.add('show');
+    });
+}
+
+function closeModal() {
+  document.getElementById('doc-modal').classList.remove('show');
+}
+
+document.getElementById('query-input').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') doSearch();
+});
+
+// 初始化匿名用户 Scope
+initUserScope().then(function() {
+  var userIdEl = document.getElementById('user-id-display');
+  if (userIdEl) userIdEl.textContent = '用户: ' + USER_ID.substring(0, 8) + '…';
+  loadMemory();
+  loadWeakPoints();
+});
+loadStats();
+loadDocuments();
+</script>
+</body>
+</html>
