@@ -167,7 +167,7 @@ venv.bak/
 .ropeproject
 
 # mkdocs/Zensical documentation
-/site
+# /site   ← 本项目不用 MkDocs；注释掉，否则会把展示站 site/ 一起忽略
 
 # mypy
 .mypy_cache/
@@ -216,5 +216,18 @@ marimo/_static/
 marimo/_lsp/
 __marimo__/
 
+# ---- StudySeek 本地 / 内部文件（不提交）----
+SUBMISSION_PACK.md
+.StudySeek.qoder.site
+.env
+.env.*
+data/
+*.log
+.venv/
+site/assets/demo-*.mp4
+
 # Streamlit
 .streamlit/secrets.toml
+
+/*.docx
+qoder*.doc
